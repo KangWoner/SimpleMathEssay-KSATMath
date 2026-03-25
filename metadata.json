@@ -1,0 +1,5 @@
+{
+  "name": "약술형 논술과 수능을 한번에",
+  "description": "AI-powered tool for generating math problems, creating grading rubrics, and grading student answer sheets.",
+  "requestFramePermissions": ["camera", "microphone"]
+}

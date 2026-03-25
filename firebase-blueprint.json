@@ -1,0 +1,144 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user of the application.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "The unique user ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The user's email address."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "The user's display name."
+        },
+        "photoURL": {
+          "type": "string",
+          "format": "uri",
+          "description": "The user's profile photo URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the user was created."
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "GeneratedSet": {
+      "title": "GeneratedSet",
+      "description": "A generated problem, solution, and rubric set.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique set ID." },
+        "userId": { "type": "string", "description": "The ID of the user who generated the set." },
+        "targetUniv": { "type": "string", "description": "The target university." },
+        "subject": { "type": "string", "description": "The subject." },
+        "unit": { "type": "string", "description": "The unit." },
+        "difficulty": { "type": "string", "description": "The difficulty level.", "enum": ["상", "중", "하"] },
+        "csatData": { "type": "string", "description": "The CSAT data." },
+        "univData": { "type": "string", "description": "The university data." },
+        "problem": { "type": "string", "description": "The generated problem." },
+        "solution": { "type": "string", "description": "The generated solution." },
+        "rubric": { "type": "string", "description": "The generated rubric." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "The time the set was generated." }
+      },
+      "required": ["id", "userId", "targetUniv", "subject", "difficulty", "csatData", "univData", "problem", "solution", "rubric", "createdAt"]
+    },
+    "GradingResult": {
+      "title": "GradingResult",
+      "description": "A grading result for a student answer.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The unique grading result ID."
+        },
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user who graded the answer."
+        },
+        "setId": {
+          "type": "string",
+          "description": "The ID of the generated set used for grading."
+        },
+        "studentAnswerImage": {
+          "type": "string",
+          "description": "The base64 encoded image of the student answer."
+        },
+        "feedback": {
+          "type": "string",
+          "description": "The generated feedback and score."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the grading was performed."
+        }
+      },
+      "required": ["id", "userId", "setId", "studentAnswerImage", "feedback", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A message in the chat.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The unique message ID."
+        },
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user who sent the message."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "model"],
+          "description": "The role of the message sender."
+        },
+        "content": {
+          "type": "string",
+          "description": "The message content."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the message was sent."
+        }
+      },
+      "required": ["id", "userId", "role", "content", "createdAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/User"
+      },
+      "description": "Stores user profiles."
+    },
+    "generatedSets/{setId}": {
+      "schema": {
+        "$ref": "#/entities/GeneratedSet"
+      },
+      "description": "Stores generated problem sets."
+    },
+    "gradingResults/{gradingResultId}": {
+      "schema": {
+        "$ref": "#/entities/GradingResult"
+      },
+      "description": "Stores grading results."
+    },
+    "chatMessages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/ChatMessage"
+      },
+      "description": "Stores chat messages."
+    }
+  }
+}

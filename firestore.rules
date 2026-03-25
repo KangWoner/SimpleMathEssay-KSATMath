@@ -1,0 +1,200 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - uid: string (required) - The unique user ID.
+    //   - email: string (required) - The user's email address.
+    //   - displayName: string (optional) - The user's display name.
+    //   - photoURL: string (optional) - The user's profile photo URL.
+    //   - createdAt: string (required) - The time the user was created.
+    //
+    // Collection: generatedSets
+    // Document ID: {setId}
+    // Fields:
+    //   - id: string (required) - The unique set ID.
+    //   - userId: string (required) - The ID of the user who generated the set.
+    //   - targetUniv: string (required) - The target university.
+    //   - subject: string (required) - The subject.
+    //   - unit: string (optional) - The unit.
+    //   - difficulty: string (required) - The difficulty level.
+    //   - csatData: string (required) - The CSAT data.
+    //   - univData: string (required) - The university data.
+    //   - problem: string (required) - The generated problem.
+    //   - solution: string (required) - The generated solution.
+    //   - rubric: string (required) - The generated rubric.
+    //   - createdAt: string (required) - The time the set was generated.
+    //
+    // Collection: gradingResults
+    // Document ID: {gradingResultId}
+    // Fields:
+    //   - id: string (required) - The unique grading result ID.
+    //   - userId: string (required) - The ID of the user who graded the answer.
+    //   - setId: string (required) - The ID of the generated set used for grading.
+    //   - studentAnswerImage: string (required) - The base64 encoded image of the student answer.
+    //   - feedback: string (required) - The generated feedback and score.
+    //   - createdAt: string (required) - The time the grading was performed.
+    //
+    // Collection: chatMessages
+    // Document ID: {messageId}
+    // Fields:
+    //   - id: string (required) - The unique message ID.
+    //   - userId: string (required) - The ID of the user who sent the message.
+    //   - role: string (required) - The role of the message sender.
+    //   - content: string (required) - The message content.
+    //   - createdAt: string (required) - The time the message was sent.
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+    
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == request.auth.uid;
+    }
+    
+    function userIdUnchanged() {
+      return !('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid;
+    }
+    
+    function uidNotModified() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == resource.data.uid;
+    }
+    
+    function userIdNotModified() {
+      return !('userId' in request.resource.data) || request.resource.data.userId == resource.data.userId;
+    }
+    
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+    
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+    
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+    
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+    
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+    
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is string &&
+              request.resource.data[field].size() >= minLen &&
+              request.resource.data[field].size() <= maxLen);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser() {
+      return hasOnlyAllowedFields(['uid', 'email', 'displayName', 'photoURL', 'createdAt']) &&
+             hasRequiredFields(['uid', 'email', 'createdAt']) &&
+             request.resource.data.uid is string && request.resource.data.uid.size() > 0 && request.resource.data.uid.size() < 100 &&
+             isValidEmail(request.resource.data.email) &&
+             isValidOptionalString('displayName', 0, 100) &&
+             isValidOptionalString('photoURL', 0, 2000) &&
+             isValidDateString(request.resource.data.createdAt);
+    }
+
+    function isValidGeneratedSet() {
+      return hasOnlyAllowedFields(['id', 'userId', 'targetUniv', 'subject', 'unit', 'difficulty', 'csatData', 'univData', 'problem', 'solution', 'rubric', 'createdAt']) &&
+             hasRequiredFields(['id', 'userId', 'targetUniv', 'subject', 'difficulty', 'csatData', 'univData', 'problem', 'solution', 'rubric', 'createdAt']) &&
+             request.resource.data.id is string && request.resource.data.id.size() > 0 && request.resource.data.id.size() < 100 &&
+             request.resource.data.userId is string && request.resource.data.userId.size() > 0 && request.resource.data.userId.size() < 100 &&
+             request.resource.data.targetUniv is string && request.resource.data.targetUniv.size() > 0 && request.resource.data.targetUniv.size() < 100 &&
+             request.resource.data.subject is string && request.resource.data.subject.size() > 0 && request.resource.data.subject.size() < 100 &&
+             isValidOptionalString('unit', 0, 100) &&
+             request.resource.data.difficulty in ['상', '중', '하'] &&
+             request.resource.data.csatData is string && request.resource.data.csatData.size() > 0 && request.resource.data.csatData.size() < 20000 &&
+             request.resource.data.univData is string && request.resource.data.univData.size() > 0 && request.resource.data.univData.size() < 20000 &&
+             request.resource.data.problem is string && request.resource.data.problem.size() > 0 && request.resource.data.problem.size() < 20000 &&
+             request.resource.data.solution is string && request.resource.data.solution.size() > 0 && request.resource.data.solution.size() < 20000 &&
+             request.resource.data.rubric is string && request.resource.data.rubric.size() > 0 && request.resource.data.rubric.size() < 20000 &&
+             isValidDateString(request.resource.data.createdAt);
+    }
+
+    function isValidGradingResult() {
+      return hasOnlyAllowedFields(['id', 'userId', 'setId', 'studentAnswerImage', 'feedback', 'createdAt']) &&
+             hasRequiredFields(['id', 'userId', 'setId', 'studentAnswerImage', 'feedback', 'createdAt']) &&
+             request.resource.data.id is string && request.resource.data.id.size() > 0 && request.resource.data.id.size() < 100 &&
+             request.resource.data.userId is string && request.resource.data.userId.size() > 0 && request.resource.data.userId.size() < 100 &&
+             request.resource.data.setId is string && request.resource.data.setId.size() > 0 && request.resource.data.setId.size() < 100 &&
+             request.resource.data.studentAnswerImage is string && request.resource.data.studentAnswerImage.size() > 0 && request.resource.data.studentAnswerImage.size() < 1500000 && // ~1.5MB for base64
+             request.resource.data.feedback is string && request.resource.data.feedback.size() > 0 && request.resource.data.feedback.size() < 20000 &&
+             isValidDateString(request.resource.data.createdAt);
+    }
+
+    function isValidChatMessage() {
+      return hasOnlyAllowedFields(['id', 'userId', 'role', 'content', 'createdAt']) &&
+             hasRequiredFields(['id', 'userId', 'role', 'content', 'createdAt']) &&
+             request.resource.data.id is string && request.resource.data.id.size() > 0 && request.resource.data.id.size() < 100 &&
+             request.resource.data.userId is string && request.resource.data.userId.size() > 0 && request.resource.data.userId.size() < 100 &&
+             request.resource.data.role in ['user', 'model'] &&
+             request.resource.data.content is string && request.resource.data.content.size() > 0 && request.resource.data.content.size() < 10000 &&
+             isValidDateString(request.resource.data.createdAt);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isAuthenticated() && isOwner(userId) && isValidUser() && uidUnchanged();
+      allow update: if isAuthenticated() && isOwner(userId) && isValidUser() && uidNotModified() && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false; // Users cannot delete their profiles directly
+    }
+
+    match /generatedSets/{setId} {
+      allow read: if isAuthenticated() && isDocOwner();
+      allow create: if isAuthenticated() && userIdUnchanged() && isValidGeneratedSet();
+      allow update: if isAuthenticated() && isDocOwner() && isValidGeneratedSet() && userIdNotModified() && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthenticated() && isDocOwner();
+    }
+
+    match /gradingResults/{gradingResultId} {
+      allow read: if isAuthenticated() && isDocOwner();
+      allow create: if isAuthenticated() && userIdUnchanged() && isValidGradingResult();
+      allow update: if isAuthenticated() && isDocOwner() && isValidGradingResult() && userIdNotModified() && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthenticated() && isDocOwner();
+    }
+
+    match /chatMessages/{messageId} {
+      allow read: if isAuthenticated() && isDocOwner();
+      allow create: if isAuthenticated() && userIdUnchanged() && isValidChatMessage();
+      allow update: if isAuthenticated() && isDocOwner() && isValidChatMessage() && userIdNotModified() && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthenticated() && isDocOwner();
+    }
+  }
+}
